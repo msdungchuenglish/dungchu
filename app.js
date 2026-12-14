@@ -255,7 +255,7 @@
   try { Object.assign(U, JSON.parse(localStorage.getItem(UKEY) || '{}')); } catch (e) {}
   U.date = todayKey(); U.week = mondayOf(todayKey()); U.openTodo = null; U.attMonth = monthOf(todayKey());
   var saveUI = debounce(function () {
-    var keep = {}; ['schedTab', 'todoView', 'closed', 'groupSrc', 'wheelSrc', 'groupMode', 'groupN', 'groupLead', 'wheelRemove', 'custom', 'sound', 'logClass', 'classTab', 'pickMode', 'noteCls', 'notesOld', 'hiddenCols', 'ckScene', 'ckLen'].forEach(function (k) { keep[k] = U[k]; });
+    var keep = {}; ['schedTab', 'todoView', 'closed', 'groupSrc', 'wheelSrc', 'groupMode', 'groupN', 'groupLead', 'wheelRemove', 'custom', 'sound', 'logClass', 'classTab', 'pickMode', 'noteCls', 'notesOld', 'hiddenCols', 'ckScene', 'ckLen', 'qkStyle'].forEach(function (k) { keep[k] = U[k]; });
     try { localStorage.setItem(UKEY, JSON.stringify(keep)); } catch (e) {}
   }, 300);
   /* ============================ Firebase ============================ */
@@ -1266,6 +1266,7 @@
     if (tab === 'timer') updTimer();
     if (tab === 'picker' && U.pickMode === 'wheel') setTimeout(drawWheel, 0);
     if (tab === 'picker' && U.pickMode === 'catch') catchMount();
+    if (tab === 'picker' && U.pickMode === 'quick') qkMount();
   }
   function timerView() {
     var C = 2 * Math.PI * 46;
@@ -1360,15 +1361,19 @@
   function pickerView() {
     if (U.pickMode === 'catch') return catchView();
     var m = U.pickMode, pl = pool(), called = calledOf(), all = presentNames('wheelSrc');
-    var stage = isGame(m) ? gameStage() : m === 'draw' ? stageDraw(pl) : m === 'cards' ? stageCards(all) : m === 'math' ? stageMath(all) : stageWheel(pl);
+    var stage = m === 'quick' ? qkStage() : isGame(m) ? gameStage() : m === 'draw' ? stageDraw(pl) : m === 'cards' ? stageCards(all) : m === 'math' ? stageMath(all) : stageWheel(pl);
     return '<div class="wheel-wrap"><section class="card stage" id="stage"><div class="pick-modes">' + PICK_MODES.map(function (x) {
       return '<button class="' + (m === x[0] ? 'on' : '') + '" data-act="pickMode" data-m="' + x[0] + '"' + (P.busy ? ' disabled' : '') + '>' + ic(x[1]) + x[2] + '</button>';
     }).join('') + '</div><div class="pick-stage">' + stage + '</div></section>' +
-      '<section class="card"><div class="card-b" style="padding-top:14px">' + namesBlock('wheelSrc') +
+      '<section class="card" id="pickSide">' + pickSide() + '</section></div>';
+  }
+  function pickSide() {
+    var called = calledOf(), all = presentNames('wheelSrc');
+    return '<div class="card-b" style="padding-top:14px">' + namesBlock('wheelSrc') +
       '<label class="row" style="gap:6px;margin-top:12px"><input type="checkbox" data-bind="wheelRemove"' + (U.wheelRemove ? ' checked' : '') + '> Mỗi bạn chỉ gọi một lần trong lượt</label>' +
       '<div class="sec-t" style="margin-top:18px">Đã gọi ' + called.length + '/' + all.length + (called.length ? '<span class="grow"></span><button class="btn sm ghost" data-act="resetCalled">' + ic('refresh') + 'Lượt mới</button>' : '') + '</div>' +
       (called.length ? '<ul class="picked">' + called.slice().reverse().map(function (x, i) { return '<li><span>' + (called.length - i) + '.</span>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="hint">Chưa gọi ai.</p>') +
-      '</div></section></div>';
+      '</div>';
   }
   function resultBox(name, label) { return name ? '<div class="pick-res"><div class="hint">' + (label || 'Xin mời') + '</div><div class="who">' + esc(name) + '</div></div>' : ''; }
   function stageWheel(pl) {
@@ -4495,12 +4500,202 @@
     importJson: function () { $('#importFile').click(); }
   };
   Object.keys(CACT).forEach(function (k) { if (!ACT[k]) ACT[k] = CACT[k]; });
+  /* ============ Gọi nhanh 3 giây: Đèn sân khấu, Máy gacha, Bảng lật — mỗi lượt chỉ 3 đến 4 giây ============ */
+  ICONS.bolt = '<path class="d" d="M13.4 2.8 5 13.6h6.3l-.9 7.6 8.6-11h-6.4z"/>';
+  PICK_MODES.push(['quick', 'bolt', 'Gọi nhanh 3 giây']);
+  var QK_ST = {
+    spot: { name: 'Đèn sân khấu', emo: '🔦', rule: 'Đèn tắt, một vòng sáng quét qua tên cả lớp rồi dừng lại. Đèn rọi vào ai thì bạn đó lên bảng!' },
+    gacha: { name: 'Máy gacha', emo: '🎁', rule: 'Máy rung lắc rồi nhả ra một viên nang. Viên nang mở ra tên ai thì bạn đó lên bảng!' },
+    flap: { name: 'Bảng lật sân bay', emo: '🛫', rule: 'Các ô chữ lật tạch tạch rồi chốt dần từng chữ. Bảng hiện tên ai thì bạn đó lên bảng!' }
+  };
+  if (!U.qkStyle) U.qkStyle = 'spot';
+  var QK = { cur: '', prev: '', res: null, tmr: [], int: 0, run: 0 };
+  function qkStyle() {
+    if (U.qkStyle !== 'mix') return QK_ST[U.qkStyle] ? U.qkStyle : 'spot';
+    if (!QK.cur) { var ks = Object.keys(QK_ST).filter(function (k) { return k !== QK.prev; }); QK.cur = ks[rand(ks.length)]; }
+    return QK.cur;
+  }
+  function qkRes() { return QK.res && QK.res.name === lastCalled() && QK.res.src === srcKey('wheelSrc') ? QK.res : null; }
+  function qkStop() { QK.tmr.forEach(clearTimeout); QK.tmr = []; clearInterval(QK.int); QK.int = 0; QK.run++; }
+  function qkLater(fn, ms) { var id = QK.run; QK.tmr.push(setTimeout(function () { if (id !== QK.run) return; if (!$('#qkBox')) { qkStop(); P.busy = false; return; } fn(); }, ms)); }
+  function qkStage() {
+    var st = qkStyle(), pl = pool(), dis = P.busy ? ' disabled' : '', r = qkRes();
+    var chips = Object.keys(QK_ST).map(function (k) { return '<button class="' + (U.qkStyle === k ? 'on' : '') + '" data-act="qkStyle" data-v="' + k + '"' + dis + '><span>' + QK_ST[k].emo + '</span>' + QK_ST[k].name + '</button>'; }).join('') +
+      '<button class="' + (U.qkStyle === 'mix' ? 'on' : '') + '" data-act="qkStyle" data-v="mix"' + dis + '><span>🎲</span>Bất ngờ</button>';
+    var body = st === 'spot' ? qkSpotHtml(r) : st === 'gacha' ? qkGachaHtml(r) : qkFlapHtml(r);
+    var empty = !pl.length ? '<p class="hint" style="text-align:center">' + (presentNames('wheelSrc').length ? 'Đã gọi hết lượt — bấm “Lượt mới”.' : 'Chưa có tên nào.') + '</p>' : '';
+    return '<div class="qk-styles">' + chips + '</div><p class="g-rule">' + QK_ST[st].rule + (U.qkStyle === 'mix' ? ' <b>Bất ngờ:</b> mỗi lượt một kiểu.' : '') + '</p>' +
+      '<div class="qk-box qk-' + st + '" id="qkBox" data-st="' + st + '">' + body + '</div>' +
+      '<div id="qkRes">' + (r && st === 'spot' ? resultBox(r.name) : '') + '</div>' + empty +
+      '<div class="qk-go"><button class="btn pri lg" id="qkGo" data-act="qkGo"' + (pl.length && !P.busy ? '' : ' disabled') + '>' + ic('bolt') + (P.busy ? 'Đang gọi…' : r ? 'Gọi bạn tiếp theo' : 'Gọi tên') + '</button><span class="hint">hoặc bấm <span class="kbd">Space</span></span></div>';
+  }
+  /* --- Đèn sân khấu --- */
+  function qkSpotHtml(r) {
+    var all = presentNames('wheelSrc'), pl = pool(), long = all.length > 16;
+    if (!all.length) return '<div class="qk-grid"></div>';
+    return '<div class="qk-grid' + (all.length > 28 ? ' many' : '') + '" id="qkGrid">' + all.map(function (n) {
+      var cl = (pl.indexOf(n) < 0 ? ' off' : '') + (r && r.name === n ? ' win' : '');
+      return '<div class="qk-n' + cl + '" data-n="' + esc(n) + '" title="' + esc(n) + '">' + esc(long ? ckShort(n, all) : n) + '</div>';
+    }).join('') + '</div><div class="qk-light" id="qkLight"></div>';
+  }
+  function qkSpotCell(n) { var g = $('#qkGrid'); if (!g) return null; return $$('.qk-n', g).filter(function (el) { return el.dataset.n === n; })[0] || null; }
+  function qkAim(el, ms) {
+    var L = $('#qkLight'), box = $('#qkBox'); if (!L || !el || !box) return;
+    var b = box.getBoundingClientRect(), c = el.getBoundingClientRect(), w = c.width + Math.max(26, c.width * .22), h = c.height + 34;
+    L.style.transition = ms ? 'left ' + ms + 'ms cubic-bezier(.3,.7,.4,1), top ' + ms + 'ms cubic-bezier(.3,.7,.4,1), width ' + ms + 'ms, height ' + ms + 'ms' : 'none';
+    L.style.left = (c.left - b.left + c.width / 2 - w / 2) + 'px'; L.style.top = (c.top - b.top + c.height / 2 - h / 2) + 'px';
+    L.style.width = w + 'px'; L.style.height = h + 'px';
+  }
+  function qkSpotRun(win, done) {
+    var box = $('#qkBox'), cells = pool().map(qkSpotCell).filter(Boolean), last = null, t = 0, d = 60;
+    if (!cells.length) { done(); return; }
+    box.classList.add('dark');
+    var first = cells[rand(cells.length)]; qkAim(first, 0); last = first;
+    var hop = function () {
+      var c = cells.length > 1 ? cells.filter(function (x) { return x !== last; }) : cells;
+      var el = c[rand(c.length)]; last = el; qkAim(el, Math.round(d * .9)); beep(1050 + rand(300), .025, 0, .05);
+    };
+    var plan = [];
+    while (t + d < 2500) { plan.push([t, d]); t += d; d = Math.min(420, d * 1.13); }
+    plan.forEach(function (x) { var dd = x[1]; qkLater(function () { d = dd; hop(); }, x[0]); });
+    qkLater(function () { var el = qkSpotCell(win); last = el; qkAim(el, 460); beep(900, .03, 0, .05); }, t);
+    qkLater(function () {
+      var el = qkSpotCell(win); if (el) el.classList.add('win'); box.classList.add('hit');
+      beep(1568, .5, 0, .3); beep(2093, .6, .06, .18);
+      var r = $('#qkRes'); if (r) r.innerHTML = resultBox(win);
+      done();
+    }, t + 560);
+  }
+  /* --- Máy gacha --- */
+  var QK_CAPS = ['#ff8a80', '#ffd166', '#7bd389', '#6ec6ff', '#c792ea', '#ffab76', '#f78fb3', '#5fd4c4'];
+  function qkCapSvg(x, y, r, c, a) {
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + a + ')"><circle r="' + r + '" fill="#fff" stroke="#33302b" stroke-width="1.6"/><path d="M-' + r + ' 0a' + r + ' ' + r + ' 0 0 1 ' + (2 * r) + ' 0z" fill="' + c + '" stroke="#33302b" stroke-width="1.6"/><path d="M-' + (r * .55) + ' -' + (r * .45) + 'a' + (r * .6) + ' ' + (r * .6) + ' 0 0 1 ' + (r * .5) + ' -' + (r * .3) + '" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></g>';
+  }
+  function qkMachine() {
+    var rnd = ckSeed(7), caps = '', i, pos = [[70, 92], [98, 100], [126, 92], [84, 70], [114, 70], [58, 70], [140, 72], [100, 46], [72, 48], [128, 50], [92, 120], [118, 118], [66, 114], [140, 112]];
+    for (i = 0; i < pos.length; i++) caps += qkCapSvg(pos[i][0], pos[i][1], 12 + rnd() * 3, QK_CAPS[i % QK_CAPS.length], Math.round(rnd() * 360));
+    return '<svg class="qk-mach" viewBox="0 0 200 270" aria-hidden="true">' +
+      '<ellipse cx="100" cy="262" rx="74" ry="6" fill="#000" opacity=".12"/>' +
+      '<rect x="78" y="140" width="44" height="18" fill="#c8ccd6" stroke="#33302b" stroke-width="2"/>' +
+      '<circle cx="100" cy="84" r="66" fill="#eaf6ff" stroke="#33302b" stroke-width="2.4"/>' +
+      '<g class="qk-caps">' + caps + '</g>' +
+      '<path d="M58 40a62 62 0 0 1 40-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/>' +
+      '<circle cx="100" cy="84" r="66" fill="none" stroke="#33302b" stroke-width="2.4"/>' +
+      '<rect x="88" y="10" width="24" height="10" rx="4" style="fill:rgb(var(--a-500))" stroke="#33302b" stroke-width="2"/>' +
+      '<path d="M34 152h132l-6 104H40z" style="fill:rgb(var(--p-500))" stroke="#33302b" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<rect x="28" y="146" width="144" height="14" rx="6" style="fill:rgb(var(--p-600))" stroke="#33302b" stroke-width="2.4"/>' +
+      '<rect x="52" y="174" width="34" height="10" rx="3" style="fill:rgb(var(--p-100))" stroke="#33302b" stroke-width="1.8"/><path d="M62 179h14" stroke="#33302b" stroke-width="2" stroke-linecap="round"/>' +
+      '<g class="qk-crank"><circle cx="126" cy="188" r="17" style="fill:rgb(var(--a-400))" stroke="#33302b" stroke-width="2.4"/><rect x="122" y="173" width="8" height="30" rx="4" fill="#fff" stroke="#33302b" stroke-width="2"/></g>' +
+      '<rect x="74" y="214" width="52" height="30" rx="8" fill="#3d3a44" stroke="#33302b" stroke-width="2.4"/><path d="M80 236h40" stroke="#6b6775" stroke-width="3" stroke-linecap="round"/></svg>';
+  }
+  function qkCapHtml(c, name, open) {
+    return '<div class="qk-cap' + (open ? ' open' : '') + '" id="qkCap" style="--c:' + c + '"><i class="qk-ct"></i><i class="qk-cb"></i></div>' +
+      '<div class="qk-paper' + (open ? ' show' : '') + '" id="qkPaper"><small>Xin mời</small><b>' + esc(name || '') + '</b></div>';
+  }
+  function qkGachaHtml(r) {
+    return '<div class="qk-gwrap"><div class="qk-machbox">' + qkMachine() + '</div><div class="qk-tray" id="qkTray">' +
+      (r ? qkCapHtml(r.c || QK_CAPS[0], r.name, true) : '<div class="qk-wait">Bấm <b>Gọi tên</b> để quay máy</div>') + '</div></div>';
+  }
+  function qkGachaRun(win, done) {
+    var box = $('#qkBox'), tray = $('#qkTray'), c = QK_CAPS[rand(QK_CAPS.length)];
+    QK.capC = c;
+    box.classList.add('shake');
+    var k = 0; QK.int = setInterval(function () { beep(320 + rand(160), .03, 0, .07); if (++k > 16) { clearInterval(QK.int); QK.int = 0; } }, 85);
+    qkLater(function () {
+      box.classList.remove('shake');
+      tray.innerHTML = qkCapHtml(c, win, false);
+      var cap = $('#qkCap'); cap.classList.add('drop'); beep(180, .12, .25, .25); beep(240, .08, .45, .15);
+    }, 1450);
+    qkLater(function () { var cap = $('#qkCap'); if (cap) cap.classList.add('open'); beep(700, .06, 0, .2); beep(1100, .08, .05, .15); }, 2250);
+    qkLater(function () { var p = $('#qkPaper'); if (p) p.classList.add('show'); }, 2500);
+    qkLater(function () { beep(1568, .5, 0, .28); done(); }, 2950);
+  }
+  /* --- Bảng lật sân bay --- */
+  var QK_CH = 'ABCDEGHIKLMNOPQRSTUVXYĐÂÊÔƠƯ0123456789';
+  function qkLines(txt, max) {
+    var w = String(txt).toUpperCase().trim().split(/\s+/), out = [], cur = '';
+    w.forEach(function (x) { if (!cur) cur = x; else if ((cur + ' ' + x).length <= max) cur += ' ' + x; else { out.push(cur); cur = x; } });
+    if (cur) out.push(cur);
+    return out.length ? out : [''];
+  }
+  function qkFlapHtml(r) {
+    var g = $('#qkBox'), W = g ? g.clientWidth : 640;
+    return '<div class="qk-board" id="qkBoard"><div class="qk-bh"><span>✈ GỌI TÊN</span><span>LÊN BẢNG</span></div><div class="qk-rows" id="qkRows">' + qkFlapRows(r ? r.name : 'Ai sẽ lên bảng?', W) + '</div></div>';
+  }
+  function qkFlapRows(txt, W) {
+    var inner = Math.max(240, W - 44), maxCh = Math.max(8, Math.min(12, Math.floor(inner / 44))), lines = qkLines(txt, maxCh);
+    var longest = Math.max.apply(null, lines.map(function (l) { return l.length; }).concat([6]));
+    var tw = Math.max(20, Math.min(96, Math.floor(inner / longest) - 5));
+    return lines.map(function (l) {
+      return '<div class="qk-row" style="--tw:' + tw + 'px">' + l.split('').map(function (ch) { return '<span class="qk-t' + (ch === ' ' ? ' sp' : '') + '" data-c="' + esc(ch) + '"><b>' + esc(ch === ' ' ? '' : ch) + '</b></span>'; }).join('') + '</div>';
+    }).join('');
+  }
+  function qkFlapRun(win, done) {
+    var rows = $('#qkRows'), box = $('#qkBox'); rows.innerHTML = qkFlapRows(win, box.clientWidth);
+    var ts = $$('.qk-t', rows).filter(function (t) { return !t.classList.contains('sp'); }), n = ts.length, t0 = performance.now(), last = 0;
+    ts.forEach(function (t, i) { t.firstChild.textContent = QK_CH[rand(QK_CH.length)]; t._at = 850 + i * (1750 / Math.max(1, n - 1 || 1)) + rand(60); });
+    QK.int = setInterval(function () {
+      if (!$('#qkRows')) { clearInterval(QK.int); QK.int = 0; return; }
+      var el = performance.now() - t0, left = 0, any = false;
+      ts.forEach(function (t) {
+        if (t._ok) return;
+        var b = t.firstChild;
+        if (el >= t._at) { t._ok = true; b.textContent = t.dataset.c; t.classList.add('ok'); any = true; }
+        else { left++; b.textContent = QK_CH[rand(QK_CH.length)]; }
+        if (b.animate) b.animate([{ transform: 'rotateX(-75deg)', filter: 'brightness(.6)' }, { transform: 'none', filter: 'none' }], 70);
+      });
+      if (el - last > 95) { last = el; beep(2200 + rand(500), .012, 0, .035); }
+      if (any) beep(1300, .02, 0, .05);
+      if (!left) { clearInterval(QK.int); QK.int = 0; box.classList.add('hit'); beep(1568, .5, 0, .28); beep(2093, .6, .06, .16); done(); }
+    }, 60);
+  }
+  /* --- Chạy một lượt --- */
+  function qkGo() {
+    if (P.busy) return;
+    var pl = pool(); if (!pl.length) { toast('Không còn tên nào để gọi'); return; }
+    if (U.qkStyle === 'mix' && QK.res) { QK.prev = QK.cur; QK.cur = ''; }
+    QK.res = null; qkStop(); P.busy = true; refreshPicker();
+    var st = qkStyle(), win = pl[rand(pl.length)], src = srcKey('wheelSrc');
+    var fin = function () {
+      if (!$('#qkBox')) { P.busy = false; return; }
+      QK.res = { name: win, st: st, src: src, c: QK.capC };
+      P.busy = false; markCalled(win);
+      if (U.qkStyle === 'mix') QK.prev = st;
+      qkAfter();
+    };
+    requestAnimationFrame(function () {
+      if (!$('#qkBox')) { P.busy = false; return; }
+      if (st === 'spot') qkSpotRun(win, fin); else if (st === 'gacha') qkGachaRun(win, fin); else qkFlapRun(win, fin);
+    });
+  }
+  // Sau một lượt: cập nhật danh sách đã gọi và các nút, giữ nguyên khung vừa chạy
+  function qkAfter() {
+    var s = $('#pickSide'); if (s) s.innerHTML = pickSide();
+    var pl = pool(), g = $('#qkGo');
+    if (g) { g.disabled = !pl.length; g.innerHTML = ic('bolt') + 'Gọi bạn tiếp theo'; }
+    $$('.stage .pick-modes button, .qk-styles button').forEach(function (b) { b.disabled = false; });
+    if (QK.res && QK.res.st === 'spot') $$('#qkGrid .qk-n').forEach(function (el) { el.classList.toggle('off', pl.indexOf(el.dataset.n) < 0 && el.dataset.n !== QK.res.name); });
+  }
+  // Sau khi vẽ lại trang: đặt đèn vào bạn vừa được gọi, căn lại bảng lật theo khổ màn hình
+  function qkMount() {
+    var box = $('#qkBox'); if (!box || P.busy) return;
+    var r = qkRes(), st = box.dataset.st;
+    if (st === 'spot' && r) { var el = qkSpotCell(r.name); if (el) { box.classList.add('dark', 'hit'); qkAim(el, 0); } }
+    if (st === 'flap') { var rows = $('#qkRows'); if (rows) rows.innerHTML = qkFlapRows(r ? r.name : 'Ai sẽ lên bảng?', box.clientWidth); if (r) box.classList.add('hit'); }
+  }
+  var QACT = {
+    qkGo: qkGo,
+    qkStyle: function (el) { if (P.busy) return; U.qkStyle = el.dataset.v; QK.cur = ''; QK.res = null; saveUI(); refreshPicker(); }
+  };
+  window.addEventListener('resize', debounce(function () { if (U.page === 'tools' && U.toolTab === 'picker' && U.pickMode === 'quick') qkMount(); }, 150));
+  document.addEventListener('fullscreenchange', function () { if (U.page === 'tools' && U.toolTab === 'picker' && U.pickMode === 'quick') setTimeout(qkMount, 150); });
   // Khách chỉ được xem: chặn mọi thao tác sửa
   var GUEST_OK = { go: 1, openNav: 1, closeNav: 1, closeModal: 1, themeModal: 1, themePick: 1, leaveGuest: 1, openClass: 1, classTab: 1, attMonth: 1, progFilter: 1, penFilter: 1, reportModal: 1, rxAll: 1, runReport: 1, orgPick: 1,
     feeNotice: 1, copyNotice: 1, sound: 1, fullscreen: 1, tToggle: 1, tReset: 1, tPreset: 1, tAdd: 1, tCustom: 1, absent: 1, clearAbsent: 1, gN: 1, makeGroups: 1, copyGroups: 1, spin: 1, pickMode: 1, drawPick: 1, drawN: 1, cardsShuffle: 1, installApp: 1, stuSort: 1,
     resetCalled: 1, flipCard: 1, mathNew: 1, mathPick: 1, mathRight: 1, mathWrong: 1, mathGiveUp: 1, stuNote: 1, undo: 1, colPick: 1, colTog: 1, colHide: 1, colShowAll: 1, colRecent: 1, pwEye: 1, useLocal: 1, useGuest: 1, askOk: 1, seg: 1 };
   Object.keys(GACT).forEach(function (k) { if (!ACT[k]) ACT[k] = GACT[k]; GUEST_OK[k] = 1; });
   Object.keys(KACT).forEach(function (k) { if (!ACT[k]) ACT[k] = KACT[k]; GUEST_OK[k] = 1; });
+  Object.keys(QACT).forEach(function (k) { if (!ACT[k]) ACT[k] = QACT[k]; GUEST_OK[k] = 1; });
   Object.keys(PHACT).forEach(function (k) { if (!ACT[k]) ACT[k] = PHACT[k]; });
   function copy(txt, msg) {
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast(msg); }).catch(function () {
@@ -4603,7 +4798,7 @@
     if (e.key === 'ArrowDown' && (e.ctrlKey || e.metaKey) && $('#snNext')) { e.preventDefault(); $('#snNext').click(); return; }
     if (e.key === 'ArrowUp' && (e.ctrlKey || e.metaKey) && $('#snM .modal-f .btn.left')) { e.preventDefault(); $('#snM .modal-f .btn.left').click(); return; }
     if (e.key === ' ' && U.page === 'tools' && U.toolTab === 'picker' && !$('.modal-bg') && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target || {}).tagName || '') && !e.target.isContentEditable) {
-      var sm = U.pickMode; if (sm === 'wheel') { e.preventDefault(); spin(); return; } if (sm === 'draw') { e.preventDefault(); drawPick(); return; }
+      var sm = U.pickMode; if (sm === 'wheel') { e.preventDefault(); spin(); return; } if (sm === 'draw') { e.preventDefault(); drawPick(); return; } if (sm === 'quick') { e.preventDefault(); qkGo(); return; }
       if (sm === 'bomb' && G.phase === 'play') { e.preventDefault(); bombGo(); return; } if (sm === 'race' && G.phase === 'play') { e.preventDefault(); raceGo(); return; }
     }
     if (e.key === 'Escape') { if ($('.modal-bg')) closeModal(); else if (U.openTodo) closePeek(); else document.body.classList.remove('nav-open'); return; }
