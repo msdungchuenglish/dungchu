@@ -4268,8 +4268,10 @@
   // Xuất file Excel mã xem phiếu cho phụ huynh (mỗi lớp 1 trang danh sách + 1 trang phiếu cắt)
   var phXlsBusy = false;
   async function phExportCodes(ids) {
-    if (typeof window.buildCodeWorkbook !== 'function') { toast('Thiếu tệp report-export.js, tải lại trang nhé'); return; }
     if (phXlsBusy) return;
+    if (typeof window.buildCodeWorkbook !== 'function') {
+      try { await loadScript(['report-export.js?v=' + Date.now()], 'buildCodeWorkbook'); } catch (e) { toast('Chưa tải được phần xuất file, bạn tải lại trang nhé'); return; }
+    }
     if (!ids.length) { toast('Chưa có lớp nào mở phiếu cho phụ huynh'); return; }
     phXlsBusy = true;
     var p = phSet(), made = 0, skip = [], list = [];
@@ -4300,7 +4302,7 @@
       download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
         fname('Mã xem phiếu phụ huynh - ' + (data.length === 1 ? data[0].className : 'Tất cả lớp') + ' - ' + d[2] + '-' + d[1] + '-' + d[0]) + '.xlsx');
       var noCode = data.reduce(function (a, o) { return a + o.rows.filter(function (r) { return !r.code; }).length; }, 0);
-      toast('Đã xuất file mã ' + (data.length === 1 ? 'lớp ' + data[0].className : data.length + ' lớp') + (noCode ? '. ' + noCode + ' em chưa có mã dùng được' : '') + (skip.length ? '. Chưa xuất: ' + skip.join(', ') : ''));
+      toast('Đã xuất file mã ' + (data.length === 1 ? data[0].className : 'của ' + data.length + ' lớp') + (noCode ? '. ' + noCode + ' em chưa có mã dùng được' : '') + (skip.length ? '. Chưa xuất: ' + skip.join(', ') : ''));
     } catch (e) { toast('Chưa tạo được file: ' + ((e && e.message) || e)); }
     phXlsBusy = false;
   }
