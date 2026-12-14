@@ -625,6 +625,248 @@
     return wb;
   }
 
+  // =====================================================================
+  // DANH SÁCH MÃ XEM PHIẾU CHO PHỤ HUYNH (mỗi lớp: 1 trang danh sách + 1 trang phiếu cắt)
+  // list: [{ centerName, centerSub, brand…, logoBase64, logoRatio, className, schedule, teacher,
+  //          pageLink, dateISO, mode: 'student'|'class', classCode, rows: [{ name, code, url }] }]
+  // =====================================================================
+  const MONO = 'Consolas';
+  function addCodeSheet(wb, o, name) {
+    setBrand(o);
+    const rows0 = o.rows || [], isClass = o.mode === 'class';
+    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 10, showGridLines: false }], properties: { defaultRowHeight: 20 } });
+    const cols = [
+      { key: 'stt', header: 'STT', group: 'info', width: clamp(Math.max(tw(String(rows0.length), 11, true), tw('STT', 10, true)) + 2.5, 5, 7) },
+      { key: 'name', header: 'Họ và tên', group: 'info', width: clamp(Math.max(tw('Họ và tên', 10, true), ...rows0.map(r => tw(r.name, 11, true))) + 3, 18, 34) },
+      { key: 'code', header: isClass ? 'Mã lớp' : 'Mã xem phiếu', group: 'code', width: clamp(Math.max(tw('Mã xem phiếu', 10, true), ...rows0.map(r => tw(r.code || '(chưa có mã)', 13, true) * 1.15)) + 3, 15, 24) },
+      { key: 'url', header: isClass ? 'Link trang phụ huynh' : 'Link mở thẳng phiếu của con', group: 'code', width: clamp(Math.max(tw('Link mở thẳng phiếu của con', 10, true), ...rows0.map(r => tw(r.url, 9.5, false))) + 3, 30, 64) }
+    ];
+    const N = cols.length;
+    const logoU = (58 * (Number(o.logoRatio) || 1)) / 7 + 2;
+    const info6 = `Lớp: ${o.className || ''}${o.schedule ? '     •     Lịch học: ' + o.schedule : ''}     •     Sĩ số: ${rows0.length} học sinh`;
+    const info7 = `Trang phụ huynh: ${o.pageLink || ''}     •     Ngày xuất: ${fmtDate(o.dateISO)}`;
+    const needTop = Math.max(tw(String(o.centerName || '').toUpperCase(), 20, true), tw(o.centerSub || '', 12, true), tw('MÃ XEM PHIẾU BÁO CÁO HỌC TẬP', 16, true)) + 2 * logoU;
+    const need = Math.max(needTop + 4, tw(info6, 11, true) + 6, tw(info7, 11, true) + 6, 70);
+    const total = cols.reduce((a, c) => a + c.width, 0);
+    if (total < need) { const add = (need - total) / 2; cols[1].width += add; cols[3].width += add; }
+    cols.forEach(c => { c.width = Math.round(c.width * 10) / 10; });
+    ws.columns = cols.map(c => ({ key: c.key, width: c.width }));
+    const mergeAll = (r) => { ws.mergeCells(r, 1, r, N); return ws.getCell(r, 1); };
+    const G = {
+      info: GROUPS.info,
+      code: { label: 'MÃ & LINK CHO PHỤ HUYNH', dark: B.main, light: o.brandSoft || '#DBEAFE', ink: B.dark }
+    };
+    const grey = (t) => ({ text: t, font: { name: FONT, size: 11, color: { argb: argb('#64748B') } } });
+    const bold = (t, col) => ({ text: t, font: { name: FONT, size: 11, bold: true, color: { argb: argb(col || '#1E293B') } } });
+
+    ws.getRow(1).height = 34;
+    let c = mergeAll(1);
+    c.value = (o.centerName || 'BLUE WHALE EDUCATION').toUpperCase();
+    c.font = { name: FONT, size: 20, bold: true, color: { argb: argb(B.dark) } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(2).height = 20;
+    c = mergeAll(2);
+    c.value = o.centerSub || '';
+    c.font = { name: FONT, size: 12, italic: true, bold: true, color: { argb: argb(B.main) } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(3).height = 5;
+    for (let i = 1; i <= N; i++) ws.getCell(3, i).fill = fill(i % 2 ? B.main : B.light);
+    ws.getRow(4).height = 8;
+    ws.getRow(5).height = 32;
+    c = mergeAll(5);
+    c.value = 'MÃ XEM PHIẾU BÁO CÁO HỌC TẬP';
+    c.font = { name: FONT, size: 16, bold: true, color: { argb: argb('#0F172A') } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.fill = fill(B.bg);
+    ws.getRow(6).height = 20;
+    c = mergeAll(6);
+    c.value = { richText: [grey('Lớp: '), bold(o.className || ''), ...(o.schedule ? [grey('     •     Lịch học: '), bold(o.schedule)] : []), grey('     •     Sĩ số: '), bold(`${rows0.length} học sinh`)] };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(7).height = 20;
+    c = mergeAll(7);
+    c.value = { richText: [grey('Trang phụ huynh: '), bold(o.pageLink || '', B.main), grey('     •     Ngày xuất: '), bold(fmtDate(o.dateISO), '#DB2777')] };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(8).height = 10;
+
+    const GR = 9, HR = 10;
+    ws.getRow(GR).height = 22;
+    ws.getRow(HR).height = 26;
+    [['info', 1, 2], ['code', 3, 4]].forEach(([g, a, b]) => {
+      ws.mergeCells(GR, a, GR, b);
+      for (let k = a; k <= b; k++) { const cell = ws.getCell(GR, k); cell.fill = fill(G[g].dark); cell.border = boxBorder('#FFFFFF'); }
+      const gc = ws.getCell(GR, a);
+      gc.value = G[g].label;
+      gc.font = { name: FONT, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      gc.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    cols.forEach((col, idx) => {
+      const g = G[col.group], hc = ws.getCell(HR, idx + 1);
+      hc.value = col.header;
+      hc.fill = fill(g.light);
+      hc.font = { name: FONT, size: 10, bold: true, color: { argb: argb(g.ink) } };
+      hc.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      hc.border = { top: thin(g.dark), left: thin('#FFFFFF'), right: thin('#FFFFFF'), bottom: { style: 'medium', color: { argb: argb(g.dark) } } };
+    });
+
+    const BORDER = '#CBD5E1';
+    rows0.forEach((r, i) => {
+      const row = ws.getRow(HR + 1 + i), zebra = i % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
+      const lines = Math.max(wrapLines(r.name, 11, true, cols[1].width - 1), wrapLines(r.url, 9.5, false, cols[3].width - 1));
+      row.height = Math.max(26, lines * 14 + 10);
+      cols.forEach((col, idx) => {
+        const cell = row.getCell(idx + 1);
+        cell.border = boxBorder(BORDER);
+        cell.fill = fill(zebra);
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        if (col.key === 'stt') { cell.value = i + 1; cell.font = { name: FONT, size: 11, bold: true, color: { argb: argb('#64748B') } }; }
+        else if (col.key === 'name') { cell.value = r.name; cell.font = { name: FONT, size: 11, bold: true, color: { argb: argb('#0F172A') } }; cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true }; }
+        else if (col.key === 'code') {
+          if (r.code) { cell.value = r.code; cell.font = { name: MONO, size: 13, bold: true, color: { argb: argb(B.dark) } }; cell.fill = fill(B.bg); }
+          else { cell.value = r.miss || '(chưa có mã)'; cell.font = { name: FONT, size: 10, italic: true, color: { argb: argb('#94A3B8') } }; }
+        } else if (col.key === 'url') {
+          if (r.url) { cell.value = { text: r.url, hyperlink: r.url }; cell.font = { name: FONT, size: 9.5, underline: true, color: { argb: argb('#2563EB') } }; cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true }; }
+          else { cell.value = '–'; cell.font = { name: FONT, size: 11, color: { argb: argb('#94A3B8') } }; }
+        }
+      });
+    });
+
+    // ---- Hướng dẫn ----
+    let r = HR + 1 + rows0.length + 1;
+    const guide = isClass ? [
+      `Cả lớp dùng chung mã ${o.classCode || ''}. Phụ huynh mở trang phụ huynh, nhập mã lớp rồi chọn tên con để xem phiếu.`,
+      'Mã viết hoa hay viết thường đều được.',
+      'Phiếu tự cập nhật khi giáo viên sửa điểm và nhận xét. Khi giáo viên đổi mã, mã cũ hết dùng được ngay.'
+    ] : [
+      'Gửi phụ huynh link trang phụ huynh kèm mã của con, hoặc gửi link ở cột cuối: bấm vào là mở thẳng phiếu của con, không cần gõ mã.',
+      'Mã viết hoa hay viết thường đều được. Mỗi mã chỉ mở được phiếu của đúng một em.',
+      'Phiếu tự cập nhật khi giáo viên sửa điểm và nhận xét. Khi giáo viên đổi mã, mã cũ hết dùng được ngay.'
+    ];
+    const tot = cols.reduce((a, x) => a + x.width, 0);
+    ws.getRow(r).height = 24;
+    c = mergeAll(r);
+    c.value = 'HƯỚNG DẪN GỬI PHỤ HUYNH';
+    c.font = { name: FONT, size: 11, bold: true, color: { argb: argb(B.dark) } };
+    c.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    for (let i = 1; i <= N; i++) { ws.getCell(r, i).fill = fill(B.bg); ws.getCell(r, i).border = { top: thin(B.main) }; }
+    guide.forEach((t, k) => {
+      r++;
+      ws.getRow(r).height = Math.max(20, wrapLines(`${k + 1}.  ${t}`, 10.5, false, tot - 2) * 14 + 6);
+      c = mergeAll(r);
+      c.value = `${k + 1}.  ${t}`;
+      c.font = { name: FONT, size: 10.5, color: { argb: argb('#334155') } };
+      c.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true };
+    });
+    for (let i = 1; i <= N; i++) ws.getCell(r, i).border = { bottom: thin(BORDER) };
+
+    if (o.logoBase64) {
+      try { const imgId = wb.addImage({ base64: o.logoBase64, extension: 'png' }); ws.addImage(imgId, { tl: { col: 0.2, row: 0.15 }, ext: logoExt(o, 58), editAs: 'oneCell' }); } catch (e) { /* bỏ qua logo */ }
+    }
+    ws.pageSetup = {
+      paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.25 }, printTitlesRow: `${GR}:${HR}`
+    };
+    ws.headerFooter.oddFooter = `&L&8${o.centerName || ''} – ${o.className || ''}&R&8Trang &P/&N`;
+    return ws;
+  }
+
+  // Phiếu cắt: 2 phiếu một hàng, in ra cắt theo viền phát cho từng em
+  function addSlipSheet(wb, o, name) {
+    setBrand(o);
+    const rows0 = o.rows || [], isClass = o.mode === 'class';
+    const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }], properties: { defaultRowHeight: 18 } });
+    const valW = clamp(Math.max(...rows0.map(r => tw(r.name, 12, true)), tw(o.pageLink || '', 9, false) - 13, 24) + 2, 26, 38);
+    ws.columns = [{ width: 1.5 }, { width: 13 }, { width: valW }, { width: 3 }, { width: 13 }, { width: valW }, { width: 1.5 }];
+    ws.mergeCells(1, 1, 1, 7);
+    let c = ws.getCell(1, 1);
+    c.value = `PHIẾU CẮT GỬI PHỤ HUYNH  •  ${o.className || ''}`;
+    c.font = { name: FONT, size: 13, bold: true, color: { argb: argb(B.dark) } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(1).height = 26;
+    ws.mergeCells(2, 1, 2, 7);
+    c = ws.getCell(2, 1);
+    c.value = 'In trang này, cắt theo đường viền và phát cho từng em mang về cho phụ huynh.';
+    c.font = { name: FONT, size: 9.5, italic: true, color: { argb: argb('#64748B') } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(3).height = 10;
+    const H = [20, 22, 24, 32, 18, 28], GAP = 16, CUT = { style: 'dashed', color: { argb: argb('#94A3B8') } };
+    let top = 4;
+    for (let i = 0; i < rows0.length; i += 2) {
+      H.forEach((h, k) => { ws.getRow(top + k).height = h; });
+      ws.getRow(top + H.length).height = GAP;
+      [rows0[i], rows0[i + 1]].forEach((st, side) => {
+        if (!st) return;
+        const L = side ? 5 : 2, V = L + 1, R = top;
+        const both = (row) => { ws.mergeCells(row, L, row, V); return ws.getCell(row, L); };
+        let x = both(R);
+        x.value = String(o.centerName || '').toUpperCase();
+        x.font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        x.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+        x.fill = fill(B.main);
+        x = both(R + 1);
+        x.value = `PHIẾU BÁO CÁO HỌC TẬP  •  ${o.className || ''}`;
+        x.font = { name: FONT, size: 10.5, bold: true, color: { argb: argb(B.dark) } };
+        x.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+        x.fill = fill(B.bg);
+        const lab = (row, t) => { const a = ws.getCell(row, L); a.value = t; a.font = { name: FONT, size: 9.5, color: { argb: argb('#64748B') } }; a.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 }; };
+        lab(R + 2, 'Học sinh');
+        x = ws.getCell(R + 2, V);
+        x.value = st.name;
+        x.font = { name: FONT, size: 12, bold: true, color: { argb: argb('#0F172A') } };
+        x.alignment = { horizontal: 'left', vertical: 'middle', shrinkToFit: true };
+        lab(R + 3, isClass ? 'Mã lớp' : 'Mã xem phiếu');
+        x = ws.getCell(R + 3, V);
+        x.value = st.code || st.miss || '(chưa có mã)';
+        x.font = st.code ? { name: MONO, size: 18, bold: true, color: { argb: argb(B.dark) } } : { name: FONT, size: 10, italic: true, color: { argb: argb('#94A3B8') } };
+        x.alignment = { horizontal: 'left', vertical: 'middle' };
+        x = both(R + 4);
+        const base = o.pageLink || '';
+        x.value = base ? { text: base, hyperlink: st.url || base } : '';
+        x.font = { name: FONT, size: 9, underline: true, color: { argb: argb('#2563EB') } };
+        x.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, shrinkToFit: true };
+        x = both(R + 5);
+        x.value = isClass ? 'Mở trang trên, nhập mã lớp rồi chọn tên con để xem điểm và nhận xét. Mã viết hoa hay thường đều được.'
+          : 'Mở trang trên, nhập mã để xem điểm và nhận xét của con. Mã viết hoa hay thường đều được.';
+        x.font = { name: FONT, size: 8.5, italic: true, color: { argb: argb('#475569') } };
+        x.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true };
+        // viền cắt nét đứt quanh phiếu
+        for (let rr = R; rr < R + H.length; rr++) {
+          for (let cc = L; cc <= V; cc++) {
+            const cell = ws.getCell(rr, cc), b = {};
+            if (rr === R) b.top = CUT;
+            if (rr === R + H.length - 1) b.bottom = CUT;
+            if (cc === L) b.left = CUT;
+            if (cc === V) b.right = CUT;
+            cell.border = b;
+            if (rr === R + 2 || rr === R + 3 || rr === R + 4 || rr === R + 5) { if (!cell.fill || cell.fill.pattern !== 'solid') cell.fill = fill('#FFFFFF'); }
+          }
+        }
+        ws.getCell(R + 3, V).fill = fill(o.brandSoft || B.bg);
+        ws.getCell(R + 3, L).fill = fill(o.brandSoft || B.bg);
+      });
+      const blockEnd = top + H.length;
+      if (((i / 2) + 1) % 4 === 0 && i + 2 < rows0.length) ws.getRow(blockEnd).addPageBreak();
+      top = blockEnd + 1;
+    }
+    ws.pageSetup = {
+      paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+      margins: { left: 0.4, right: 0.4, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.25 }
+    };
+    return ws;
+  }
+
+  async function buildCodeWorkbook(ExcelJS, list) {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = (list[0] && list[0].centerName) || 'Dungchu';
+    wb.created = new Date();
+    const used = new Set();
+    list.forEach(o => {
+      addCodeSheet(wb, o, safeSheetName('Mã ' + (o.className || ''), used));
+      if ((o.rows || []).length) addSlipSheet(wb, o, safeSheetName('Phiếu cắt ' + (o.className || ''), used));
+    });
+    return wb;
+  }
+
   global.buildCommentWorkbook = buildCommentWorkbook;
+  global.buildCodeWorkbook = buildCodeWorkbook;
   global.buildStudentWorkbook = buildStudentWorkbook;
 })(typeof window !== 'undefined' ? window : globalThis);

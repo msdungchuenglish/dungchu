@@ -138,6 +138,9 @@
     repeat: '<path d="M4.5 11V9.5a3 3 0 0 1 3-3h12M16.5 3.5l3 3-3 3M19.5 13v1.5a3 3 0 0 1-3 3h-12M7.5 20.5l-3-3 3-3"/>',
     info: '<circle class="d" cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
     pen: '<path class="d" d="M15.6 4.6a2.1 2.1 0 0 1 3 3L8.4 17.8l-4 1 1-4z"/>',
+    lock: '<rect class="d" x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5M12 14.6v2.2"/>',
+    panel: '<rect class="d" x="3.5" y="4.5" width="17" height="15" rx="2.6"/><path d="M9.5 4.5v15M5.8 8.5h1.4M5.8 11.5h1.4"/>',
+    report: '<path class="d" d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12.5h5M9.5 16h5"/>',
     history: '<path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.3"/><path d="M4.4 4.6v3.6H8M12 8.2V12l2.6 1.6"/>'
   };
   function ic(n, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
@@ -718,14 +721,15 @@
   /* ============================ Khung trang ============================ */
   var NAV = [
     ['today', 'home', 'Hôm nay'], ['schedule', 'calendar', 'Lịch dạy'], ['todo', 'checkSquare', 'Việc cần làm'], ['notes', 'note', 'Ghi chú bài dạy'],
-    ['classes', 'users', 'Lớp học'], ['tools', 'sparkle', 'Công cụ lớp học'], ['settings', 'gear', 'Cài đặt']
+    ['classes', 'users', 'Lớp học'], ['tools', 'sparkle', 'Công cụ lớp học'], ['parents', 'report', 'Phiếu phụ huynh'], ['settings', 'gear', 'Cài đặt']
   ];
   var GUEST_PAGES = { classes: 1, class: 1, tools: 1 };
   var TOOL_TABS = [['timer', 'timer', 'Đồng hồ đếm ngược'], ['picker', 'wheel', 'Gọi tên ngẫu nhiên'], ['groups', 'shuffle', 'Chia nhóm']];
   function shell() {
     $('#root').innerHTML =
       '<div class="app"><aside class="side" id="side">' +
-      '<div class="side-head"><button class="logo-tile" data-act="go" data-page="' + (isAdmin() ? 'today' : 'classes') + '" aria-label="Trang chủ">' + whale() + '</button><div style="min-width:0"><div class="t1" id="appTitle"></div><div class="t2" id="appTag"></div></div></div>' +
+      '<div class="side-head"><button class="logo-tile" data-act="go" data-page="' + (isAdmin() ? 'today' : 'classes') + '" aria-label="Trang chủ">' + whale() + '</button><div style="min-width:0;flex:1"><div class="t1" id="appTitle"></div><div class="t2" id="appTag"></div></div>' +
+      '<button class="btn icon ghost side-hide" data-act="sideHide" title="Ẩn thanh bên" aria-label="Ẩn thanh bên">' + ic('panel') + '</button></div>' +
       '<nav class="side-nav" id="nav"></nav>' +
       '<div class="side-foot"><div class="sync" id="sync"></div><button class="btn sm pri install-btn" id="installBtn" data-act="installApp" hidden>' + ic('download') + 'Cài Dungchu thành app</button><div class="side-foot-row">' +
       '<button class="btn sm" data-act="themeModal">' + ic('palette') + 'Màu sắc</button>' +
@@ -735,8 +739,14 @@
       '</div></div></aside><div class="scrim" data-act="closeNav"></div>' +
       '<main class="main"><div class="topbar" id="top"></div><div class="page" id="page"></div></main></div>' +
       '<div class="peek-scrim" data-act="closePeek"></div><aside class="peek" id="peek" aria-label="Chi tiết việc"></aside>';
-    showInstall();
+    showInstall(); sideHidden(sideHiddenSaved());
     window.addEventListener('scroll', function () { var t = $('#top'); if (t) t.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
+  }
+  var SIDE_KEY = 'dungchu_side_hidden';
+  function sideHiddenSaved() { try { return localStorage.getItem(SIDE_KEY) === '1'; } catch (e) { return false; } }
+  function sideHidden(on) {
+    document.body.classList.toggle('side-hidden', !!on);
+    try { if (on) localStorage.setItem(SIDE_KEY, '1'); else localStorage.removeItem(SIDE_KEY); } catch (e) {}
   }
   function navBtn(on, act, attrs, icon, label, cnt, sub) {
     return '<button class="nav-item' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" data-act="' + act + '" ' + attrs + '>' + (icon || '') + '<span class="nl">' + label + '</span>' + (cnt || '') + '</button>';
@@ -761,7 +771,7 @@
       var cnt = t[0] === 'timer' && T.running ? '<span class="cnt" id="navTimer">' + fmtT(T.left) + '</span>' : '';
       h += navBtn(U.page === 'tools' && U.toolTab === t[0], 'go', 'data-page="tools" data-tab="' + t[0] + '"', ic(t[1]), t[2], cnt);
     });
-    if (isAdmin()) { h += '<div class="nav-label">Khác</div>' + navBtn(U.page === 'settings', 'go', 'data-page="settings"', ic('gear'), 'Cài đặt'); }
+    if (isAdmin()) { h += '<div class="nav-label">Khác</div>' + navBtn(U.page === 'parents', 'go', 'data-page="parents"', ic('report'), 'Phiếu phụ huynh') + navBtn(U.page === 'settings', 'go', 'data-page="settings"', ic('gear'), 'Cài đặt'); }
     $('#nav').innerHTML = h;
     $('#appTitle').textContent = S.settings.title || BRAND;
     $('#appTag').textContent = S.settings.tagline != null ? S.settings.tagline : TAGLINE;
@@ -800,6 +810,7 @@
     else if (p === 'tools') pageTools();
     else if (p === 'classes') pageClasses();
     else if (p === 'class') pageClass();
+    else if (p === 'parents') pageParents();
     else if (p === 'settings') pageSettings();
     if (U.openTodo) renderPeek();
     autosizeAll();
@@ -3984,7 +3995,6 @@
       '<div class="sec-t">Dữ liệu web lớp học cũ</div><p class="hint" style="margin-top:0">Lấy lớp, học sinh, điểm danh, học phí, điểm, nhận xét từ web DungChuDay lớp học cũ. Chỉ thêm phần còn thiếu, không xoá gì.</p>' +
       '<button class="btn soft" data-act="importOld">' + ic('download') + 'Nhập dữ liệu từ web lớp học cũ</button></div></section>';
     h += '<section class="card" id="orgCard"><div class="card-h"><h2>' + ic('award') + 'Đơn vị xuất phiếu nhận xét</h2></div><div class="card-b"><p class="hint" style="margin-top:0">Tên, logo, màu in trên file Excel nhận xét. Khi xuất phiếu sẽ chọn đơn vị — mỗi lớp nhớ đơn vị dùng lần trước.</p>' + orgList() + '</div></section>';
-    h += phCard();
     h += '<section class="card"><div class="card-h"><h2>' + ic('image') + 'Ảnh nền màn hình đăng nhập</h2></div><div class="card-b">' +
       '<div class="bg-prev" style="' + (loginBg() ? 'background-image:url(' + loginBg() + ')' : '') + '">' + (loginBg() ? '' : '<span class="hint">Chưa có ảnh nền — đang dùng nền pastel</span>') + '<div class="bg-card"></div></div>' +
       '<div class="row" style="margin-top:10px"><label class="btn soft">' + ic('upload') + 'Tải ảnh nền lên<input type="file" id="bgFile" accept="image/*" hidden></label>' + (loginBg() ? '<button class="btn danger" data-act="bgRemove">' + ic('trash') + 'Bỏ ảnh nền</button>' : '') + '</div>' +
@@ -3992,7 +4002,7 @@
     h += '<section class="card" style="grid-column:1/-1"><div class="card-h"><h2>' + ic('palette') + 'Màu sắc</h2></div><div class="card-b" id="themeInline">' + themePicker() + '</div></section>';
     h += '<section class="card"><div class="card-h"><h2>' + ic('cloud') + 'Đồng bộ & tài khoản</h2></div><div class="card-b">' +
       (mode === 'cloud' ? '<p style="margin-top:0">Đang lưu trên Firebase (<b>' + esc(cfg.projectId) + '</b>) bằng tài khoản admin. Mở trên máy khác, đăng nhập cùng mật khẩu là có đủ dữ liệu.</p>' +
-        '<p class="hint">Phụ huynh xem điểm và nhận xét của con ở trang phụ huynh bằng mã bạn đặt (mục <b>Trang báo cáo cho phụ huynh</b>). Dữ liệu lớp học chỉ tài khoản admin đọc được.</p>' +
+        '<p class="hint">Phụ huynh xem điểm và nhận xét của con ở trang phụ huynh bằng mã bạn đặt (mục <a href="#parents" data-act="go" data-page="parents"><b>Phiếu phụ huynh</b></a> trên thanh bên). Dữ liệu lớp học chỉ tài khoản admin đọc được.</p>' +
         '<p class="hint">Nếu báo lỗi quyền truy cập, mở Firebase Console → Firestore → Rules, dán đoạn dưới rồi bấm Publish:</p>' +
         '<textarea class="ta" readonly style="font-family:ui-monospace,Consolas,monospace;font-size:11.5px;min-height:150px">' + esc(RULES) + '</textarea>' +
         '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="copyRules">' + ic('copy') + 'Copy Rules</button><span class="grow"></span><button class="btn sm" data-act="logout">' + ic('logout') + 'Đăng xuất</button></div>'
@@ -4196,36 +4206,44 @@
     var p = phSet(), dup = phDupes(), cl = sortedClasses(), now = new Date(), st0 = phSchoolStart();
     var hidePen = !R.settings.enablePenalties, hideFee = !fees();
     var defPer = 'Tháng ' + pad(now.getMonth() + 1) + '/' + now.getFullYear(), defTerm = (now.getMonth() >= 7 || now.getMonth() === 0 ? 'Học kỳ I' : 'Học kỳ II') + ' • Năm học ' + st0 + ' - ' + (st0 + 1);
-    var h = '<section class="card" id="phCard" style="grid-column:1/-1"><div class="card-h"><h2>' + ic('lock') + 'Trang báo cáo cho phụ huynh</h2>' +
-      '<a class="btn sm soft" href="' + esc(phLink()) + '" target="_blank" rel="noopener">' + ic('eye') + 'Mở trang phụ huynh</a></div><div class="card-b">' +
-      '<p class="hint" style="margin-top:0">Phụ huynh mở <a href="' + esc(phLink()) + '" target="_blank" rel="noopener"><b>' + esc(phLink()) + '</b></a>, nhập mã và chỉ thấy phiếu của con mình, với những mục bạn chọn dưới đây.</p>' +
-      '<div class="sec-t">Mục hiện trên phiếu</div><div class="ph-show">' + PH_SHOW.filter(function (x) { return !(x[0] === 'pen' && hidePen) && !(x[0] === 'fee' && hideFee); }).map(function (x) {
-        return '<label><input type="checkbox" data-bind="phShow" data-k="' + x[0] + '"' + (phShow(x[0]) ? ' checked' : '') + '> ' + esc(x[1]) + '</label>';
-      }).join('') + '</div><p class="hint" style="margin:4px 0 0">Họ tên và lớp luôn có. Mục bỏ chọn không được gửi lên trang phụ huynh. Nhận xét viết dạng <b>Thái độ học tập: …</b> mỗi ý một dòng sẽ hiện thành từng mục có tiêu đề.</p>' +
-      '<div class="sec-t">Thông tin in trên phiếu</div><div class="ph-grid">' +
+    var h = '<div class="grid ph-page" id="phCard">' +
+      '<section class="card"><div class="card-h"><h2>' + ic('lock') + 'Link cho phụ huynh</h2></div><div class="card-b">' +
+      '<div class="ph-linkbox"><a href="' + esc(phLink()) + '" target="_blank" rel="noopener">' + esc(phLink()) + '</a><button class="btn sm ghost icon" data-act="phCopyLink" title="Copy link">' + ic('copy') + '</button></div>' +
+      '<p class="hint">Phụ huynh mở link này, nhập mã và chỉ thấy phiếu của con mình, với những mục bạn chọn. Mã viết hoa hay thường đều được.</p>' +
+      '<p class="hint ph-status" id="phStatus">' + esc(phStatusText()) + '</p>' +
+      '<div class="row"><button class="btn soft" data-act="phNow">' + ic('refresh') + 'Cập nhật ngay</button><button class="btn soft" data-act="phAutoAll">' + ic('users') + 'Tạo mã cho các em chưa có</button></div>' +
+      '<p class="hint" style="margin-bottom:0">Mã chỉ lưu trong tài khoản admin. Đổi mã là mã cũ hết dùng được ngay. Chọn Tắt là đóng phiếu của cả lớp.</p></div></section>' +
+      '<section class="card"><div class="card-h"><h2>' + ic('pencil') + 'Thông tin in trên phiếu</h2></div><div class="card-b"><div class="ph-grid">' +
       '<div><label class="lbl mt0">Kỳ báo cáo</label><input class="inp" data-bind="phP" data-f="per" value="' + esc(p.per || '') + '" placeholder="' + esc(defPer) + ' (tự theo tháng)"></div>' +
       '<div><label class="lbl mt0">Học kỳ, năm học</label><input class="inp" data-bind="phP" data-f="term" value="' + esc(p.term || '') + '" placeholder="' + esc(defTerm) + '"></div>' +
       '<div><label class="lbl mt0">Tên giáo viên in trên phiếu</label><input class="inp" data-bind="phSetF" data-f="phTeacher" value="' + esc(S.settings.phTeacher || '') + '" placeholder="' + esc(S.settings.name || 'vd. Cô Chử Thuỳ Dung') + '"></div>' +
       '<div><label class="lbl mt0">Tính điểm, chuyên cần từ ngày</label><input class="inp" type="date" data-bind="phP" data-f="from" value="' + esc(p.from || '') + '"></div>' +
-      '<div style="grid-column:1/-1"><label class="lbl mt0">Lời nhắn chung cho phụ huynh</label><input class="inp" data-bind="phSetF" data-f="phMsg" value="' + esc(S.settings.phMsg || '') + '" placeholder="vd. Mọi thắc mắc xin nhắn cô qua Zalo"></div></div>' +
-      '<div class="sec-t">Lớp, đơn vị và mã</div><p class="hint" style="margin-top:0">Mỗi lớp chọn đơn vị để phiếu in đúng logo, tên và màu. Sửa tên, logo, màu đơn vị ở mục <a href="#settings" data-act="orgManage">Đơn vị xuất phiếu nhận xét</a>. Mã tự động là tên + năm sinh (vd. GIANG2010), năm sinh đoán theo khối của lớp, bạn sửa được.</p>' +
+      '<div style="grid-column:1/-1"><label class="lbl mt0">Lời nhắn chung cho phụ huynh</label><input class="inp" data-bind="phSetF" data-f="phMsg" value="' + esc(S.settings.phMsg || '') + '" placeholder="vd. Mọi thắc mắc xin nhắn cô qua Zalo"></div></div></div></section>' +
+      '<section class="card" style="grid-column:1/-1"><div class="card-h"><h2>' + ic('checkSquare') + 'Mục hiện trên phiếu</h2></div><div class="card-b"><div class="ph-show">' + PH_SHOW.filter(function (x) { return !(x[0] === 'pen' && hidePen) && !(x[0] === 'fee' && hideFee); }).map(function (x) {
+        return '<label><input type="checkbox" data-bind="phShow" data-k="' + x[0] + '"' + (phShow(x[0]) ? ' checked' : '') + '> ' + esc(x[1]) + '</label>';
+      }).join('') + '</div><p class="hint" style="margin:4px 0 0">Họ tên và lớp luôn có. Mục bỏ chọn không được gửi lên trang phụ huynh. Nhận xét viết dạng <b>Thái độ học tập: …</b> mỗi ý một dòng sẽ hiện thành từng mục có tiêu đề.</p></div></section>' +
+      '<section class="card" style="grid-column:1/-1"><div class="card-h"><h2>' + ic('users') + 'Lớp, đơn vị và mã</h2><span class="grow"></span>' +
+      '<button class="btn sm soft" data-act="phXlsAll">' + ic('download') + 'Xuất file mã tất cả lớp</button></div><div class="card-b"><p class="hint" style="margin-top:0">Mỗi lớp chọn đơn vị để phiếu in đúng logo, tên và màu. Sửa tên, logo, màu đơn vị ở <a href="#settings" data-act="orgManage">Cài đặt, mục Đơn vị xuất phiếu nhận xét</a>. Mã tự động là tên + năm sinh (vd. GIANG2010), năm sinh đoán theo khối của lớp, bạn sửa được.</p>' +
       '<div class="ph-list">' + (cl.length ? cl.map(function (c) {
         var m = phMode(c.id), code = p.codes[c.id] || '', n = stuOf(c.id).length, bad = code && (!phOkCode(code) ? 'Mã cần ít nhất 6 ký tự' : dup[phNorm(code)] ? 'Mã này đang trùng với lớp hoặc học sinh khác' : '');
         var row = '<div class="ph-row' + (m === 'off' ? ' off' : '') + '"><div class="ph-cls"><b>' + esc(c.name) + '</b><span class="hint">' + n + ' HS</span></div>' + phOrgSel(c) +
           '<div class="seg sm"><button class="' + (m === 'student' ? 'on' : '') + '" data-act="phMode" data-id="' + c.id + '" data-v="student">Mã từng HS</button><button class="' + (m === 'class' ? 'on' : '') + '" data-act="phMode" data-id="' + c.id + '" data-v="class">Mã cả lớp</button><button class="' + (m === 'off' ? 'on' : '') + '" data-act="phMode" data-id="' + c.id + '" data-v="off">Tắt</button></div>';
         if (m === 'class') row += '<div class="ph-code"><input class="inp" data-bind="phCode" data-id="' + c.id + '" value="' + esc(code) + '" placeholder="Chưa đặt mã — lớp này chưa mở" autocomplete="off" spellcheck="false">' +
           '<button class="btn sm ghost" data-act="phGen" data-id="' + c.id + '" title="Tạo mã ngẫu nhiên">' + ic('refresh') + '</button>' +
-          (code ? '<button class="btn sm ghost" data-act="phCopy" data-id="' + c.id + '" title="Copy link kèm mã">' + ic('copy') + '</button>' : '') + '</div>' + (bad ? '<div class="ph-bad">' + bad + '</div>' : '');
+          (code ? '<button class="btn sm ghost" data-act="phCopy" data-id="' + c.id + '" title="Copy link kèm mã">' + ic('copy') + '</button><button class="btn sm ghost" data-act="phXls" data-id="' + c.id + '" title="Xuất file mã cho phụ huynh">' + ic('download') + '</button>' : '') + '</div>' + (bad ? '<div class="ph-bad">' + bad + '</div>' : '');
         else if (m === 'student') {
           var got = stuOf(c.id).filter(function (s) { return phOkCode(p.stCodes[s.id]); }).length, y = phYear(c);
-          row += '<div class="ph-code"><span class="hint">' + (y ? 'sinh ' + y + ' · ' : '<b style="color:#DB2777">chưa rõ năm sinh</b> · ') + got + '/' + n + ' em có mã</span><button class="btn sm soft" data-act="phStList" data-id="' + c.id + '">' + ic('users') + 'Mã từng em</button></div>';
+          row += '<div class="ph-code"><span class="hint">' + (y ? 'sinh ' + y + ' · ' : '<b style="color:#DB2777">chưa rõ năm sinh</b> · ') + got + '/' + n + ' em có mã</span><button class="btn sm soft" data-act="phStList" data-id="' + c.id + '">' + ic('users') + 'Mã từng em</button><button class="btn sm ghost" data-act="phXls" data-id="' + c.id + '" title="Xuất file mã cho phụ huynh">' + ic('download') + '</button></div>';
         } else row += '<div class="ph-code"><span class="hint">Phụ huynh lớp này chưa xem được phiếu</span></div>';
         return row + '</div>';
       }).join('') : '<p class="hint">Chưa có lớp nào.</p>') + '</div>' +
-      '<p class="hint" id="phStatus">' + esc(phStatusText()) + '</p>' +
-      '<div class="row"><button class="btn soft" data-act="phAutoAll">' + ic('users') + 'Tạo mã cho các em chưa có</button><button class="btn soft" data-act="phNow">' + ic('refresh') + 'Cập nhật ngay</button></div>' +
-      '<p class="hint">Mã chỉ lưu trong tài khoản admin. Đổi mã là mã cũ hết dùng được ngay. Chọn Tắt là đóng phiếu của cả lớp.</p></div></section>';
+      '<p class="hint" style="margin-bottom:0">Nút ' + ic('download') + ' xuất file Excel danh sách mã của lớp, kèm trang phiếu cắt để in phát cho phụ huynh.</p></div></section></div>';
     return h;
+  }
+  function pageParents() {
+    topbar('Phiếu phụ huynh', 'Link, mã xem phiếu, mục hiện trên phiếu và đơn vị của từng lớp',
+      '<div class="row top-act"><a class="btn soft" href="' + esc(phLink()) + '" target="_blank" rel="noopener">' + ic('eye') + '<span>Mở trang phụ huynh</span></a></div>');
+    $('#page').innerHTML = phCard();
   }
   function phStListBody(cid) {
     var p = phSet(), dup = phDupes(), c = classById(cid), g = phGrade(c), y = phYear(c);
@@ -4247,6 +4265,45 @@
     if (phEnsure(cid)) { persist('settings'); phRefreshCard(); }
     openModal('phStM', 'Mã từng học sinh · ' + esc(c.name), '<div id="phStBody" data-c="' + cid + '">' + phStListBody(cid) + '</div>', '<button class="btn pri" data-act="closeModal">Xong</button>', true);
   }
+  // Xuất file Excel mã xem phiếu cho phụ huynh (mỗi lớp 1 trang danh sách + 1 trang phiếu cắt)
+  var phXlsBusy = false;
+  async function phExportCodes(ids) {
+    if (typeof window.buildCodeWorkbook !== 'function') { toast('Thiếu tệp report-export.js, tải lại trang nhé'); return; }
+    if (phXlsBusy) return;
+    if (!ids.length) { toast('Chưa có lớp nào mở phiếu cho phụ huynh'); return; }
+    phXlsBusy = true;
+    var p = phSet(), made = 0, skip = [], list = [];
+    ids.forEach(function (cid) { if (phMode(cid) === 'student') made += phEnsure(cid); });
+    if (made) { persist('settings'); phSchedule(); phRefreshCard(); }
+    var dup = phDupes();
+    ids.forEach(function (cid) {
+      var c = classById(cid), m = phMode(cid), sts = stuOf(cid); if (!c || m === 'off') return;
+      if (!sts.length) { skip.push(c.name + ' chưa có học sinh'); return; }
+      if (m === 'class' && (!phOkCode(p.codes[cid]) || dup[phNorm(p.codes[cid])])) { skip.push(c.name + (p.codes[cid] ? ' có mã lớp chưa dùng được' : ' chưa đặt mã lớp')); return; }
+      list.push({ c: c, m: m, rows: sts.map(function (s) {
+        var code = m === 'class' ? p.codes[cid] : p.stCodes[s.id], ok = phOkCode(code) && !dup[phNorm(code)];
+        return { name: s.name, code: ok ? phNorm(code) : '', url: ok ? phLink(code) : '', miss: code && !ok ? '(mã trùng, cần sửa)' : '' };
+      }) });
+    });
+    if (!list.length) { phXlsBusy = false; toast(skip.length ? 'Chưa xuất được: ' + skip.join(', ') : 'Chưa có lớp nào mở phiếu cho phụ huynh'); return; }
+    toast('Đang tạo file mã…');
+    try {
+      var EX = await loadExcelJS(), logos = {}, data = [], teacher = S.settings.phTeacher || S.settings.name || '';
+      for (var i = 0; i < list.length; i++) {
+        var x = list[i], org = orgFor(x.c);
+        if (!logos[org.id]) logos[org.id] = await orgPng(org);
+        data.push(Object.assign({ centerName: org.name, centerSub: org.sub || '', logoBase64: logos[org.id].b64, logoRatio: logos[org.id].ratio }, brandOf(org), {
+          className: x.c.name, schedule: schedLong(x.c) || x.c.schedule || '', teacher: teacher, pageLink: phLink(), dateISO: todayKey(),
+          mode: x.m, classCode: x.m === 'class' ? phNorm(p.codes[x.c.id]) : '', rows: x.rows }));
+      }
+      var wb = await window.buildCodeWorkbook(EX, data), buf = await wb.xlsx.writeBuffer(), d = todayKey().split('-');
+      download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        fname('Mã xem phiếu phụ huynh - ' + (data.length === 1 ? data[0].className : 'Tất cả lớp') + ' - ' + d[2] + '-' + d[1] + '-' + d[0]) + '.xlsx');
+      var noCode = data.reduce(function (a, o) { return a + o.rows.filter(function (r) { return !r.code; }).length; }, 0);
+      toast('Đã xuất file mã ' + (data.length === 1 ? 'lớp ' + data[0].className : data.length + ' lớp') + (noCode ? '. ' + noCode + ' em chưa có mã dùng được' : '') + (skip.length ? '. Chưa xuất: ' + skip.join(', ') : ''));
+    } catch (e) { toast('Chưa tạo được file: ' + ((e && e.message) || e)); }
+    phXlsBusy = false;
+  }
   var PHACT = {
     phMode: function (el) {
       var p = phSet(), cid = el.dataset.id, v = el.dataset.v;
@@ -4264,6 +4321,9 @@
       toast((n ? 'Đã tạo mã cho ' + n + ' em' : 'Các em đều có mã rồi') + (miss.length ? '. Lớp ' + miss.map(function (c) { return c.name; }).join(', ') + ' cần nhập năm sinh' : ''));
     },
     phStList: function (el) { phStListOpen(el.dataset.id); },
+    phCopyLink: function () { copy(phLink(), 'Đã copy link trang phụ huynh'); },
+    phXls: function (el) { phExportCodes([el.dataset.id]); },
+    phXlsAll: function () { phExportCodes(sortedClasses().map(function (c) { return c.id; }).filter(function (id) { return phMode(id) !== 'off'; })); },
     phStGen: function (el) {
       var p = phSet(), s = R.students.find(function (x) { return x.id === el.dataset.id; }), c = classById(el.dataset.c); if (!s || !c) return;
       var code = phAutoCode(s, c, phTaken(s.id));
@@ -4342,7 +4402,8 @@
   /* ============================ Sự kiện ============================ */
   var ACT = {
     go: function (el) { go(el.dataset.page, el.dataset.tab); },
-    openNav: function () { document.body.classList.add('nav-open'); },
+    openNav: function () { if (window.innerWidth > 900 && document.body.classList.contains('side-hidden')) sideHidden(false); else document.body.classList.add('nav-open'); },
+    sideHide: function () { if (window.innerWidth <= 900) document.body.classList.remove('nav-open'); else sideHidden(true); },
     closeNav: function () { document.body.classList.remove('nav-open'); },
     closeModal: closeModal,
     themeModal: function () { openModal('themeModal', 'Chọn bảng màu', themePicker(), '<button class="btn pri" data-act="closeModal">Xong</button>', true); },
@@ -4699,7 +4760,7 @@
   window.addEventListener('resize', debounce(function () { if (U.page === 'tools' && U.toolTab === 'picker' && U.pickMode === 'quick') qkMount(); }, 150));
   document.addEventListener('fullscreenchange', function () { if (U.page === 'tools' && U.toolTab === 'picker' && U.pickMode === 'quick') setTimeout(qkMount, 150); });
   // Khách chỉ được xem: chặn mọi thao tác sửa
-  var GUEST_OK = { go: 1, openNav: 1, closeNav: 1, closeModal: 1, themeModal: 1, themePick: 1, leaveGuest: 1, openClass: 1, classTab: 1, attMonth: 1, progFilter: 1, penFilter: 1, reportModal: 1, rxAll: 1, runReport: 1, orgPick: 1,
+  var GUEST_OK = { go: 1, openNav: 1, closeNav: 1, sideHide: 1, closeModal: 1, themeModal: 1, themePick: 1, leaveGuest: 1, openClass: 1, classTab: 1, attMonth: 1, progFilter: 1, penFilter: 1, reportModal: 1, rxAll: 1, runReport: 1, orgPick: 1,
     feeNotice: 1, copyNotice: 1, sound: 1, fullscreen: 1, tToggle: 1, tReset: 1, tPreset: 1, tAdd: 1, tCustom: 1, absent: 1, clearAbsent: 1, gN: 1, makeGroups: 1, copyGroups: 1, spin: 1, pickMode: 1, drawPick: 1, drawN: 1, cardsShuffle: 1, installApp: 1, stuSort: 1,
     resetCalled: 1, flipCard: 1, mathNew: 1, mathPick: 1, mathRight: 1, mathWrong: 1, mathGiveUp: 1, stuNote: 1, undo: 1, colPick: 1, colTog: 1, colHide: 1, colShowAll: 1, colRecent: 1, pwEye: 1, useLocal: 1, useGuest: 1, askOk: 1, seg: 1 };
   Object.keys(GACT).forEach(function (k) { if (!ACT[k]) ACT[k] = GACT[k]; GUEST_OK[k] = 1; });
