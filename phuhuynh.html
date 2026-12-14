@@ -105,7 +105,7 @@
   .gate label.l { display: block; font-weight: 700; font-size: 14px; margin: 0 0 8px; }
   input.code { width: 100%; font: 700 22px ui-monospace, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; padding: 13px 16px; border: 2px solid var(--line); border-radius: 14px; outline: none; color: var(--ink); }
   input.code::placeholder { font: 500 17px system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: #94A3B8; }
-  .gate .brand { margin: 0 0 6px; font-size: 13.5px; font-weight: 800; letter-spacing: .16em; color: var(--c); }
+  .gate .gbrand { display: block; margin: 0 0 8px; font-size: 17px; font-weight: 800; letter-spacing: .12em; color: var(--cd); text-align: center; }
   input.code:focus { border-color: var(--c); box-shadow: 0 0 0 4px var(--cs); }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14.5px; margin: 14px 0 18px; color: var(--mut); }
   .gate .btn.pri { width: 100%; justify-content: center; padding: 13px; font-size: 16px; }
@@ -221,7 +221,7 @@
   function showLogin(msg, val) {
     document.title = 'Phiếu báo cáo học tập · ' + BRAND.name;
     paint(BRAND);
-    view.innerHTML = '<div class="wrap"><div class="gate">' + logoBox(BRAND) + '<p class="brand">' + esc(BRAND.name) + '</p><h1>Phiếu báo cáo học tập</h1><p class="mut" style="margin:6px 0 0">Nhập mã giáo viên gửi để xem điểm và nhận xét của con.</p>' +
+    view.innerHTML = '<div class="wrap"><div class="gate">' + logoBox(BRAND) + '<p class="gbrand">' + esc(BRAND.name) + '</p><h1>Phiếu báo cáo học tập</h1><p class="mut" style="margin:6px 0 0">Nhập mã giáo viên gửi để xem điểm và nhận xét của con.</p>' +
       '<div class="card"><form id="f" autocomplete="off"><label class="l" for="code">Mã xem phiếu</label><input class="code" id="code" inputmode="text" autocapitalize="characters" spellcheck="false" value="' + esc(val || '') + '" placeholder="Nhập mã của con">' +
       '<label class="chk"><input type="checkbox" id="rem"' + (localStorage.getItem(LS) ? ' checked' : '') + '> Ghi nhớ mã trên máy này</label>' +
       '<button class="btn pri" id="go" type="submit">' + ic('lock') + 'Xem phiếu báo cáo</button><p class="err" id="err">' + esc(msg || '') + '</p></form></div></div></div>';
