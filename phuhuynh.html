@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
-<title>Phiếu báo cáo học tập</title>
+<title>Phiếu báo cáo học tập · MS. DUNGCHU ENGLISH</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <style>
   :root {
@@ -104,6 +104,8 @@
   .gate .card { text-align: left; margin-top: 22px; padding: 26px; }
   .gate label.l { display: block; font-weight: 700; font-size: 14px; margin: 0 0 8px; }
   input.code { width: 100%; font: 700 22px ui-monospace, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; padding: 13px 16px; border: 2px solid var(--line); border-radius: 14px; outline: none; color: var(--ink); }
+  input.code::placeholder { font: 500 17px system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: #94A3B8; }
+  .gate .brand { margin: 0 0 6px; font-size: 13.5px; font-weight: 800; letter-spacing: .16em; color: var(--c); }
   input.code:focus { border-color: var(--c); box-shadow: 0 0 0 4px var(--cs); }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14.5px; margin: 14px 0 18px; color: var(--mut); }
   .gate .btn.pri { width: 100%; justify-content: center; padding: 13px; font-size: 16px; }
@@ -212,13 +214,14 @@
     st.setProperty('--cb', mix(c, '#FFFFFF', .75)); st.setProperty('--bg1', mix(c, '#FFFFFF', .93)); st.setProperty('--bg2', mix(a, '#FFFFFF', .93));
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#ffffff';
   }
-  function savedOrg() { try { return JSON.parse(localStorage.getItem(LSO) || 'null'); } catch (e) { return null; } }
+  var BRAND = { name: 'MS. DUNGCHU ENGLISH', color: '#3E7CB1', logo: 'icons/icon-192.png' };
+  try { localStorage.removeItem(LSO); } catch (e) {}
   function logoBox(o) { return '<div class="logo">' + (o && o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : ic('book')) + '</div>'; }
 
   function showLogin(msg, val) {
-    document.title = 'Phiếu báo cáo học tập';
-    var o = savedOrg(); paint(o);
-    view.innerHTML = '<div class="wrap"><div class="gate">' + logoBox(o) + '<h1>Phiếu báo cáo học tập</h1><p class="mut" style="margin:6px 0 0">' + (o && o.name ? esc(o.name) + ' · ' : '') + 'Nhập mã giáo viên gửi để xem điểm và nhận xét của con.</p>' +
+    document.title = 'Phiếu báo cáo học tập · ' + BRAND.name;
+    paint(BRAND);
+    view.innerHTML = '<div class="wrap"><div class="gate">' + logoBox(BRAND) + '<p class="brand">' + esc(BRAND.name) + '</p><h1>Phiếu báo cáo học tập</h1><p class="mut" style="margin:6px 0 0">Nhập mã giáo viên gửi để xem điểm và nhận xét của con.</p>' +
       '<div class="card"><form id="f" autocomplete="off"><label class="l" for="code">Mã xem phiếu</label><input class="code" id="code" inputmode="text" autocapitalize="characters" spellcheck="false" value="' + esc(val || '') + '" placeholder="Nhập mã của con">' +
       '<label class="chk"><input type="checkbox" id="rem"' + (localStorage.getItem(LS) ? ' checked' : '') + '> Ghi nhớ mã trên máy này</label>' +
       '<button class="btn pri" id="go" type="submit">' + ic('lock') + 'Xem phiếu báo cáo</button><p class="err" id="err">' + esc(msg || '') + '</p></form></div></div></div>';
@@ -243,7 +246,6 @@
       if (remember) localStorage.setItem(LS, code); else localStorage.removeItem(LS);
       data = hit.d; data.u = hit.u;
       var o = data.org || {}; paint(o);
-      try { localStorage.setItem(LSO, JSON.stringify({ name: o.name || '', color: o.color || '', accent: o.accent || '', logo: o.logo && o.logo.length < 60000 ? o.logo : '' })); } catch (e) {}
       if (data.st.length === 1) showReport(0); else showPicker();
     } catch (e) {
       showLogin('Không tải được phiếu (mạng chập chờn?). Thử lại sau ít phút nhé.', raw);
