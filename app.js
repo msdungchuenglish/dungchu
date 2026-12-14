@@ -4535,8 +4535,17 @@
     if (!all.length) return '<div class="qk-grid"></div>';
     return '<div class="qk-grid' + (all.length > 28 ? ' many' : '') + '" id="qkGrid">' + all.map(function (n) {
       var cl = (pl.indexOf(n) < 0 ? ' off' : '') + (r && r.name === n ? ' win' : '');
-      return '<div class="qk-n' + cl + '" data-n="' + esc(n) + '" title="' + esc(n) + '">' + esc(long ? ckShort(n, all) : n) + '</div>';
+      return '<div class="qk-n' + cl + '" data-n="' + esc(n) + '" title="' + esc(n) + '">' + esc(long ? qkShort(n, all) : n) + '</div>';
     }).join('') + '</div><div class="qk-light" id="qkLight"></div>';
+  }
+  // Tên gọn cho lưới: tên riêng; trùng thì thêm tên đệm; vẫn trùng thì để cả họ tên
+  function qkShort(n, all) {
+    var tail = function (x, k) { return String(x).trim().split(/\s+/).slice(-k).join(' ').toLowerCase(); };
+    for (var k = 1; k <= 2; k++) {
+      var t = tail(n, k); if (t === String(n).trim().toLowerCase()) return n;
+      if (!all.some(function (x) { return x !== n && tail(x, k) === t; })) return String(n).trim().split(/\s+/).slice(-k).join(' ');
+    }
+    return n;
   }
   function qkSpotCell(n) { var g = $('#qkGrid'); if (!g) return null; return $$('.qk-n', g).filter(function (el) { return el.dataset.n === n; })[0] || null; }
   function qkAim(el, ms) {

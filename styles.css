@@ -986,14 +986,14 @@ td .sub-st { display: block; width: max-content; margin: 3px auto 0; }
 .qk-spot { background: #fdf6e6; }
 .qk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 18px; }
 .qk-grid.many { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-.qk-n { position: relative; z-index: 2; background: #fff; border: 2px solid #33302b; border-radius: 12px; padding: 10px 6px; text-align: center; font-weight: 700; font-size: 16px; color: #33302b; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: transform .25s, background .25s, color .25s; }
+.qk-n { position: relative; z-index: 2; background: #fff; border: 2px solid #33302b; border-radius: 12px; padding: 10px 6px; text-align: center; font-weight: 700; font-size: 16px; color: #33302b; line-height: 1.2; overflow-wrap: anywhere; display: grid; place-items: center; transition: transform .25s, background .25s, color .25s; }
 .qk-grid.many .qk-n { font-size: 15px; padding: 8px 4px; }
 .qk-n.off { opacity: .38; text-decoration: line-through; }
 .qk-light { position: absolute; z-index: 3; left: 50%; top: 50%; width: 0; height: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .3s;
   background: radial-gradient(ellipse at center, rgb(255 246 190 / .28) 0, rgb(255 246 190 / .12) 60%, rgb(255 246 190 / 0) 72%);
   box-shadow: 0 0 0 200vmax rgb(14 14 32 / .8), inset 0 0 22px 6px rgb(14 14 32 / .55); }
 .qk-spot.dark .qk-light { opacity: 1; }
-.qk-spot.hit .qk-n.win { background: #ffd45e; transform: scale(1.12); white-space: normal; z-index: 4; }
+.qk-spot.hit .qk-n.win { background: #ffd45e; transform: scale(1.12); z-index: 4; }
 .qk-spot.hit .qk-light { animation: qkPulse 1s ease-in-out 2; }
 @keyframes qkPulse { 50% { box-shadow: 0 0 0 200vmax rgb(14 14 32 / .72), inset 0 0 30px 10px rgb(255 230 120 / .45); } }
 /* Máy gacha */
