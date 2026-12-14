@@ -219,7 +219,7 @@
     document.title = 'Phiếu báo cáo học tập';
     var o = savedOrg(); paint(o);
     view.innerHTML = '<div class="wrap"><div class="gate">' + logoBox(o) + '<h1>Phiếu báo cáo học tập</h1><p class="mut" style="margin:6px 0 0">' + (o && o.name ? esc(o.name) + ' · ' : '') + 'Nhập mã giáo viên gửi để xem điểm và nhận xét của con.</p>' +
-      '<div class="card"><form id="f" autocomplete="off"><label class="l" for="code">Mã xem phiếu</label><input class="code" id="code" inputmode="text" autocapitalize="characters" spellcheck="false" value="' + esc(val || '') + '" placeholder="VD: GIANG2010">' +
+      '<div class="card"><form id="f" autocomplete="off"><label class="l" for="code">Mã xem phiếu</label><input class="code" id="code" inputmode="text" autocapitalize="characters" spellcheck="false" value="' + esc(val || '') + '" placeholder="Nhập mã của con">' +
       '<label class="chk"><input type="checkbox" id="rem"' + (localStorage.getItem(LS) ? ' checked' : '') + '> Ghi nhớ mã trên máy này</label>' +
       '<button class="btn pri" id="go" type="submit">' + ic('lock') + 'Xem phiếu báo cáo</button><p class="err" id="err">' + esc(msg || '') + '</p></form></div></div></div>';
     var inp = document.getElementById('code'); if (!val) inp.focus();
