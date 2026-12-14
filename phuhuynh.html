@@ -45,6 +45,8 @@
   .box span { display: block; font-size: 12.5px; color: var(--mut); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   .box b { font-size: 24px; }
   .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; margin-left: 6px; vertical-align: middle; }
+  .box span.tag { display: inline-block; font-size: 13px; text-transform: none; letter-spacing: 0; margin: 0 0 0 8px; vertical-align: 4px; }
+  .box span.tag.lv { margin-left: 0; }
   .note { white-space: pre-wrap; padding: 14px; border-radius: 14px; background: #fffaf0; border: 1px solid #f5e5bd; font-size: 15px; }
   h3 { font-size: 15px; margin: 20px 0 8px; }
   .foot { margin-top: 18px; font-size: 13px; color: var(--mut); }
@@ -153,7 +155,7 @@
       (data.sub ? '<div>Môn: <b>' + esc(data.sub) + '</b></div>' : '') + (data.teacher ? '<div>Giáo viên: <b>' + esc(data.teacher) + '</b></div>' : '') + '</div>' +
       '<h3>Điểm các bài</h3>' + (ex.length ? '<table><thead><tr><th>Bài</th><th>Ngày</th>' + (anyW ? '<th class="n">Hệ số</th>' : '') + '<th class="n">Điểm</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p class="empty">Chưa có điểm.</p>') +
       '<div class="sum"><div class="box"><span>Điểm trung bình</span><b>' + (s.a == null ? '–' : esc(s.a)) + '</b>' + tag(rank(s.a)) + '</div>' +
-      (lv ? '<div class="box"><span>Mức độ</span><div style="margin-top:6px">' + tag(lv).replace('margin-left:6px', '') + '</div></div>' : '') + '</div>' +
+      (lv ? '<div class="box"><span>Mức độ</span><div style="margin-top:6px">' + tag(lv).replace('class="tag"', 'class="tag lv"') + '</div></div>' : '') + '</div>' +
       '<h3>Nhận xét của giáo viên</h3>' + (s.nt ? '<div class="note">' + esc(s.nt) + '</div>' : '<p class="empty">Giáo viên chưa ghi nhận xét.</p>') +
       (data.msg ? '<p class="foot">' + esc(data.msg) + '</p>' : '') +
       '<p class="foot">' + (data.u ? 'Cập nhật lúc ' + esc(new Date(data.u).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })) + '. ' : '') + 'Điểm trung bình tính theo hệ số từng bài.</p></div>';
@@ -166,6 +168,7 @@
 
   var m = /[#&]ma=([^&]+)/.exec(location.hash || ''), fromHash = m ? decodeURIComponent(m[1]) : '', saved = localStorage.getItem(LS) || '';
   if (!window.crypto || !crypto.subtle) { view.innerHTML = '<div class="card"><h1>Phiếu báo cáo học tập</h1><p>Trình duyệt này quá cũ để mở phiếu. Phụ huynh mở bằng Chrome hoặc Safari bản mới giúp mình nhé.</p></div>'; return; }
+  window.addEventListener('hashchange', function () { var h = /[#&]ma=([^&]+)/.exec(location.hash || ''); if (h) open(decodeURIComponent(h[1]), false); });
   if (fromHash || saved) { showLogin('', fromHash || saved); open(fromHash || saved, !!saved || false); }
   else showLogin('', '');
 })();
